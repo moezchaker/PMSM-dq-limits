@@ -48,7 +48,7 @@ So the q flux gives a voltage on the d axis, and the d flux gives a voltage on t
 \begin{aligned}
 v_d &= R_s i_d + L_d \frac{di_d}{dt} - \omega L_q i_q \\
 v_q &= R_s i_q + L_q \frac{di_q}{dt} + \omega\,(L_d i_d + \psi)
-\end{aligned} \tag{1}
+\end{aligned} \qquad (1)
 ```
 
 $\omega\psi$ is the voltage of the magnets alone.
@@ -70,7 +70,7 @@ P = \underbrace{\tfrac{3}{2} R_s (i_d^2 + i_q^2)}_{\text{heat in the copper}}
 T\,\omega_m &= \tfrac{3}{2}\,\omega\,(\psi_d i_q - \psi_q i_d) && \text{the rest is mechanical power}\\
 T &= \tfrac{3}{2}\,p\,(\psi_d i_q - \psi_q i_d) && \omega = p\,\omega_m\\
 T &= \tfrac{3}{2}\,p\left[\psi\, i_q - \Delta L\, i_d i_q\right] && \text{put in } \psi_d,\ \psi_q
-\end{aligned} \tag{2}
+\end{aligned} \qquad (2)
 ```
 
 Iron loss is left out. The test file checks (2) a second way, from the energy of three real phase windings.
@@ -80,7 +80,7 @@ Iron loss is left out. The test file checks (2) a second way, from the energy of
 Maximise $f = (\psi - \Delta L i_d) i_q$ on the circle
 
 ```math
-i_d^2 + i_q^2 = I^2, \qquad I \le I_{max} \tag{3}
+i_d^2 + i_q^2 = I^2, \qquad I \le I_{max} \qquad (3)
 ```
 
 With one Lagrange multiplier $\lambda$ (at the best point, circle and torque line touch):
@@ -97,7 +97,7 @@ With one Lagrange multiplier $\lambda$ (at the best point, circle and torque lin
 Two roots. The negative one adds reluctance torque, so keep it:
 
 ```math
-i_d = \frac{\psi - \sqrt{\psi^2 + 8\,\Delta L^2 I^2}}{4\,\Delta L} = \frac{-2\,\Delta L\, I^2}{\psi + \sqrt{\psi^2 + 8\,\Delta L^2 I^2}} \tag{5}
+i_d = \frac{\psi - \sqrt{\psi^2 + 8\,\Delta L^2 I^2}}{4\,\Delta L} = \frac{-2\,\Delta L\, I^2}{\psi + \sqrt{\psi^2 + 8\,\Delta L^2 I^2}} \qquad (5)
 ```
 
 The second form also works for $\Delta L = 0$: then $i_d = 0$.
@@ -116,7 +116,7 @@ v_d^2 + v_q^2 &\le V_{max}^2 && \text{limit of the inverter}\\
 ```
 
 ```math
-(L_q i_q)^2 + (\psi + L_d i_d)^2 \le F^2, \qquad F = \frac{V_{max}}{\omega} \tag{4}
+(L_q i_q)^2 + (\psi + L_d i_d)^2 \le F^2, \qquad F = \frac{V_{max}}{\omega} \qquad (4)
 ```
 
 This is an ellipse. Its centre is $i_d = -\psi/L_d$, where the total d flux is zero. Its half-widths are $F/L_d$ and $F/L_q$.
@@ -124,7 +124,7 @@ This is an ellipse. Its centre is $i_d = -\psi/L_d$, where the total d flux is z
 Base speed: the ellipse passes through the MTPA point of $I_{max}$.
 
 ```math
-\omega_{base} = \frac{V_{max}}{\sqrt{(L_q i_q)^2 + (\psi + L_d i_d)^2}} \quad\Rightarrow\quad 4756\ \text{rpm} \tag{6}
+\omega_{base} = \frac{V_{max}}{\sqrt{(L_q i_q)^2 + (\psi + L_d i_d)^2}} \quad\Rightarrow\quad 4756\ \text{rpm} \qquad (6)
 ```
 
 With $R_s$: 4707 rpm driving, 4804 rpm braking.
@@ -138,7 +138,7 @@ With $R_s$: 4707 rpm driving, 4804 rpm braking.
 Put $i_q^2 = I_{max}^2 - i_d^2$ in (4) with the equal sign:
 
 ```math
-(L_d^2 - L_q^2)\, i_d^2 + 2\,\psi L_d\, i_d + \psi^2 + L_q^2 I_{max}^2 - F^2 = 0 \tag{7}
+(L_d^2 - L_q^2)\, i_d^2 + 2\,\psi L_d\, i_d + \psi^2 + L_q^2 I_{max}^2 - F^2 = 0 \qquad (7)
 ```
 
 Keep the root between $-I_{max}$ and the MTPA point. The code finds it by halving the interval, because this also works with $R_s$.
@@ -162,7 +162,7 @@ This is section 5 again, with $\psi \to L_q\psi$ and $I \to F$. So the answer is
 ```math
 \psi_d = \frac{-2\,\Delta L\, F^2}{L_q\psi + \sqrt{(L_q\psi)^2 + 8\,\Delta L^2 F^2}}, \qquad
 i_d = \frac{\psi_d - \psi}{L_d}, \qquad
-i_q = \pm\frac{\sqrt{F^2 - \psi_d^2}}{L_q} \tag{8}
+i_q = \pm\frac{\sqrt{F^2 - \psi_d^2}}{L_q} \qquad (8)
 ```
 
 When the speed grows, this point goes to the centre $-\psi/L_d$. So MTPV is reached only if the centre is inside the current circle:
@@ -176,17 +176,17 @@ When the speed grows, this point goes to the centre $-\psi/L_d$. So MTPV is reac
 Steady state, ideal inverter: the stored field energy does not change. Section 4 becomes
 
 ```math
-P_{bat} = T\,\omega_m + \tfrac{3}{2} R_s (i_d^2 + i_q^2) \tag{9}
+P_{bat} = T\,\omega_m + \tfrac{3}{2} R_s (i_d^2 + i_q^2) \qquad (9)
 ```
 
 ```math
-J\,\frac{d\omega_m}{dt} = T - T_{load} - B\,\omega_m \tag{10}
+J\,\frac{d\omega_m}{dt} = T - T_{load} - B\,\omega_m \qquad (10)
 ```
 
 Braking: $T$ changes sign with $i_q$ in (2), and (4) contains only $i_q^2$ (with $R_s = 0$). So braking is the mirror image of driving:
 
 ```math
-(i_d,\ i_q) \;\to\; (i_d,\ -i_q) \quad\Rightarrow\quad T \to -T \tag{11}
+(i_d,\ i_q) \;\to\; (i_d,\ -i_q) \quad\Rightarrow\quad T \to -T \qquad (11)
 ```
 
 With $R_s$ the mirror is not perfect. At 9000 rpm: 41.3 N·m driving, 42.3 N·m braking.
@@ -200,7 +200,7 @@ With $R_s$ the mirror is not perfect. At 9000 rpm: 41.3 N·m driving, 42.3 N·m 
 No current: only the magnet voltage is left. Between two phases its peak is $\sqrt{3} \omega\psi$. The diodes of the inverter conduct when
 
 ```math
-\sqrt{3}\,\omega\psi > V_{dc} \quad\Rightarrow\quad 10{,}720\ \text{rpm} \tag{12}
+\sqrt{3}\,\omega\psi > V_{dc} \quad\Rightarrow\quad 10{,}720\ \text{rpm} \qquad (12)
 ```
 
 At this same speed the ellipse (4) passes through the origin. Above it, even zero torque needs a negative $i_d$. If the inverter stops there, the motor charges the battery and nobody controls it. Diode voltage drop is left out.
