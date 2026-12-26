@@ -1,0 +1,16 @@
+cff-version: 1.2.0
+message: "If you use this work, please cite it as below."
+title: "pmsm-dq-limits: how a PMSM accelerates and brakes in the dq plane"
+type: software
+authors:
+  - family-names: Chaker
+    given-names: Moez
+    affiliation: "ENIS, University of Sfax"
+license: MIT
+date-released: 2026-12-25
+keywords:
+  - PMSM
+  - MTPA
+  - flux weakening
+  - MTPV
+  - regenerative braking

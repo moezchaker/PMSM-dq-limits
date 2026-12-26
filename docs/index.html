@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Where does the current go? PMSM in the dq plane</title>
+<meta name="description" content="Choose a speed and a torque. See the current of a PMSM in the dq plane. Invented motor, simulated.">
+<style>
+  :root { color-scheme: light; --ink: #222; --grey: #5f5f5f; --green: #1f7a45; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #fff; color: var(--ink); font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
+  main { max-width: 1000px; margin: 0 auto; padding: 20px 16px 32px; }
+  h1 { font-size: 1.4rem; font-weight: 600; margin: 0 0 2px; }
+  p { margin: 0; }
+  .note { color: var(--grey); font-size: .92rem; }
+  .grid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 8px 28px; margin-top: 14px;
+          grid-template-areas: "plane controls" "plane numbers" "plane speed"; grid-template-rows: auto auto 1fr; }
+  .plane { grid-area: plane; } .controls { grid-area: controls; } .numbers { grid-area: numbers; } .speed { grid-area: speed; }
+  svg { display: block; width: 100%; height: auto; }
+  svg text { font-size: 13px; fill: var(--ink); }
+  svg .halo { paint-order: stroke; stroke: #fff; stroke-width: 4px; stroke-linejoin: round; }
+  label.row { display: block; }
+  .row span { display: flex; justify-content: space-between; gap: 8px; }
+  output { font-weight: 600; font-variant-numeric: tabular-nums; }
+  input[type=range] { width: 100%; height: 30px; margin: 0; accent-color: #444; }
+  #torque { accent-color: var(--green); }
+  :focus-visible { outline: 2px solid #2a78d6; outline-offset: 3px; }
+  dl { margin: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 0 20px; border-top: 1px solid #ddd; }
+  dl div { display: flex; justify-content: space-between; gap: 8px; padding: 4px 0; border-bottom: 1px solid #eee; }
+  dl .wide { grid-column: 1 / -1; }
+  dt { color: var(--grey); } dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; }
+  footer { margin-top: 16px; }
+  a { color: #1c5fb0; }
+  @media (max-width: 720px) {
+    main { padding: 14px 12px 24px; }
+    h1 { font-size: 1.2rem; }
+    .grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: "plane" "controls" "numbers" "speed"; grid-template-rows: none; margin-top: 8px; }
+    svg text { font-size: 14.5px; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1>Where does the current go?</h1>
+  <p class="note">Choose a speed and a torque. The arrow is the smallest current that stays inside both limits.</p>
+
+  <div class="grid">
+    <div class="plane"><svg id="plane" viewBox="0 0 440 431" role="img" aria-label="Current in the dq plane"></svg></div>
+
+    <div class="controls">
+      <label class="row"><span>Speed <output id="speedOut" for="speed"></output></span>
+        <input id="speed" type="range" min="0" max="15000" step="100" value="9000"></label>
+      <label class="row"><span>Wanted torque (− brakes) <output id="torqueOut" for="torque"></output></span>
+        <input id="torque" type="range" min="-65" max="65" step="1" value="30"></label>
+    </div>
+
+    <dl class="numbers">
+      <div class="wide"><dt>Active limit</dt><dd id="limit"></dd></div>
+      <div><dt>i<sub>d</sub></dt><dd id="id"></dd></div>
+      <div><dt>i<sub>q</sub></dt><dd id="iq"></dd></div>
+      <div><dt>Torque</dt><dd id="T"></dd></div>
+      <div><dt>Voltage used</dt><dd id="V"></dd></div>
+      <div class="wide"><dt id="batName">Battery</dt><dd id="P"></dd></div>
+    </dl>
+
+    <div class="speed"><svg id="ts" viewBox="0 0 440 262" role="img" aria-label="Torque against speed"></svg></div>
+  </div>
+
+  <footer class="note">
+    Invented PMSM, constant inductances, simulated, steady state. Resistance is counted here, so base speed is 4707 rpm
+    driving and 4804 rpm braking
+    (4756 rpm in the graphs with Rs&nbsp;=&nbsp;0).
+  </footer>
+  <noscript>This page needs JavaScript.</noscript>
+</main>
+
+<script src="pmsm.js"></script>
+<script>
+(function () {
+"use strict";
+const P = window.PMSM, m = P.SALIENT, RS = true;                 // every number comes from pmsm.js
+const $ = (id) => document.getElementById(id);
+const C = { ink: "#222", grey: "#5f5f5f", grid: "#e8e8e8", axis: "#9a9a9a", blue: "#2a78d6", amber: "#d08a1d", amberText: "#8a5709",
+            green: "#2e8b57", greenText: "#1f7a45" };
+const minus = (s) => String(s).replace("-", "−");
+const fix = (x, n) => minus((Math.abs(x) < 0.5 * 10 ** -n ? 0 : x).toFixed(n));
+
+function frame(x0, x1, y0, y1, w, h) {                            // data -> picture
+  const L = 56, R = 22, T = 10, B = 42;
+  const x = (v) => L + (v - x0) / (x1 - x0) * (w - L - R), y = (v) => T + (y1 - v) / (y1 - y0) * (h - T - B);
+  return { x, y, w, h, L, R, T, B, x0, x1, y0, y1 };
+}
+const line = (f, pts, style) => `<path fill="none" d="M${pts.map(([a, b]) => f.x(a).toFixed(1) + " " + f.y(b).toFixed(1)).join("L")}" ${style}/>`;
+const text = (x, y, s, fill, anchor = "start", more = "") => `<text class="halo" x="${x}" y="${y}" text-anchor="${anchor}" style="fill:${fill}" ${more}>${s}</text>`;
+
+function axes(f, xt, yt, xname, yname) {
+  let s = "";
+  for (const v of xt) s += line(f, [[v, f.y0], [v, f.y1]], `stroke="${v === 0 ? C.axis : C.grid}"`) + text(f.x(v), f.h - 25, minus(v), C.ink, "middle");
+  for (const v of yt) s += line(f, [[f.x0, v], [f.x1, v]], `stroke="${v === 0 ? C.axis : C.grid}"`) + text(f.L - 6, f.y(v) + 4.5, minus(v), C.ink, "end");
+  return s + text((f.L + f.w - f.R) / 2, f.h - 5, xname, C.ink, "middle")
+    + text(0, 0, yname, C.ink, "middle", `transform="translate(12 ${(f.T + f.h - f.B) / 2}) rotate(-90)"`);
+}
+
+const A = frame(-255, 85, -178, 178, 440, 431), S = frame(0, 15000, -72, 72, 440, 262);
+const range = (a, b, d) => Array.from({ length: Math.round((b - a) / d) + 1 }, (_, i) => a + i * d);
+const circle = range(0, 360, 3).map((g) => [m.Imax * Math.cos(g * Math.PI / 180), m.Imax * Math.sin(g * Math.PI / 180)]);
+const mtpa = range(-160, 160, 4).map((I) => { const a = P.mtpa(m, Math.abs(I)); return [a.id, Math.sign(I) * a.iq]; });
+const box = (f, id) => `<clipPath id="${id}"><rect x="${f.L}" y="${f.T}" width="${f.w - f.L - f.R}" height="${f.h - f.T - f.B}"/></clipPath>`;
+const planeBack = axes(A, range(-240, 80, 80), range(-160, 160, 40), "i_d (A, peak)".replace("_d", '<tspan dy="3" font-size="10">d</tspan><tspan dy="-3"> </tspan>'),
+  "i_q (A, peak)".replace("_q", '<tspan dy="3" font-size="10">q</tspan><tspan dy="-3"> </tspan>'));
+const tsBack = axes(S, range(0, 15000, 3000), range(-60, 60, 20), "speed (rpm)", "torque (N·m)");
+
+const top = (n, sign) => {
+  const w = P.wFromRpm(m, n), a = P.maxTorque(m, w, RS, sign);
+  return [n, P.torque(m, a.id, a.iq)];
+};
+const speeds = range(0, 15000, 100), drive = speeds.map((n) => top(n, 1)), brake = speeds.map((n) => top(n, -1));
+
+function limitName(r, reached) {
+  if (r.region === "MTPV") return "voltage (MTPV)";
+  if (r.region === "FW") return reached ? "voltage (flux weakening)" : "voltage and current";
+  return reached ? "none (MTPA)" : "current (MTPA)";
+}
+
+function draw() {
+  const n = +$("speed").value, want = +$("torque").value, w = P.wFromRpm(m, n);
+  const r = P.reference(m, want, w, RS);
+  const T = P.torque(m, r.id, r.iq), v = P.voltage(m, r.id, r.iq, w, RS), kW = P.powerBattery(m, r.id, r.iq, w) / 1000;
+  const used = 100 * Math.hypot(v.vd, v.vq) / P.vmax(m), reached = Math.abs(T - want) < 0.01, name = limitName(r, reached);
+
+  $("speedOut").value = n + " rpm";
+  $("torqueOut").value = minus(want) + " N·m";
+  $("speed").setAttribute("aria-valuetext", n + " rpm");
+  $("torque").setAttribute("aria-valuetext", want + " newton metres");
+  $("id").textContent = fix(r.id, 1) + " A";
+  $("iq").textContent = fix(r.iq, 1) + " A";
+  $("T").textContent = fix(T, 1) + " N·m";
+  $("V").textContent = used.toFixed(0) + " %";
+  const zero = Math.abs(kW) < 0.005;
+  $("batName").textContent = zero ? "Battery" : kW > 0 ? "Battery gives" : "Battery gets back";
+  $("P").textContent = Math.abs(kW).toFixed(2) + " kW";
+  $("limit").textContent = name;
+
+  // dq plane
+  const e = P.voltageLimit(m, w, RS, 361).map((a) => [a.id, a.iq]);
+  const hi = e.reduce((a, b) => (b[1] > a[1] ? b : a)), seen = hi[1] < 160;
+  const d = (pts) => "M" + pts.map(([a, b]) => A.x(a).toFixed(1) + " " + A.y(b).toFixed(1)).join("L") + "Z";
+  const torqueLine = range(-255, 85, 5).map((x) => [x, want / (1.5 * m.p * (m.psi - (m.Lq - m.Ld) * x))]);
+  const px = A.x(r.id), py = A.y(r.iq), ox = A.x(0), oy = A.y(0), len = Math.hypot(px - ox, py - oy);
+  const ux = len ? (px - ox) / len : 0, uy = len ? (py - oy) / len : 0, back = (t, s) => `${px - ux * t - uy * s} ${py - uy * t + ux * s}`;
+  $("plane").innerHTML = `<defs>${box(A, "ca")}<clipPath id="ce"><path d="${d(e)}"/></clipPath></defs>
+    <g clip-path="url(#ca)"><g clip-path="url(#ce)"><path d="${d(circle)}" fill="#f8f4ea"/></g></g>${planeBack}
+    <g clip-path="url(#ca)">
+      ${line(A, circle, `stroke="${C.grey}" stroke-width="2" stroke-dasharray="2 3.5"`)}
+      ${line(A, mtpa, `stroke="${C.blue}" stroke-width="1.6"`)}
+      ${line(A, e, `stroke="${C.amber}" stroke-width="2.2" stroke-dasharray="8 4"`)}
+      ${line(A, torqueLine, `stroke="${C.green}" stroke-width="2" stroke-dasharray="14 3"`)}
+      ${len > 12 ? `<path d="M${ox} ${oy}L${back(9, 0)}" stroke="${C.ink}" stroke-width="3" fill="none"/><path d="M${px} ${py}L${back(13, 5)}L${back(13, -5)}Z" fill="${C.ink}"/>`
+        : `<circle cx="${px}" cy="${py}" r="5" fill="${C.ink}"/>`}
+    </g>
+    ${text(A.x(60), A.y(159), "160 A", C.grey, "middle")}
+    ${text(A.x(-46), A.y(-104), "MTPA", C.blue)}
+    ${seen ? text(A.x(hi[0]), A.y(hi[1]) - 6, "voltage limit", C.amberText, "middle") : text(A.x(-120), A.y(-171), "voltage limit: outside this graph", C.amberText, "middle")}
+    ${text(A.L + 5, A.y(torqueLine[0][1]) + (Math.abs(want) < 12 ? (want >= 0 ? -10 : 20) : want > 0 ? 17 : -8), "wanted " + minus(want) + " N·m", C.greenText)}`;
+  $("plane").setAttribute("aria-label", `dq plane. id ${r.id.toFixed(0)} A, iq ${r.iq.toFixed(0)} A. Active limit: ${name}.`);
+
+  // torque against speed
+  $("ts").innerHTML = tsBack
+    + line(S, drive, `stroke="${C.ink}" stroke-width="2"`)
+    + line(S, brake, `stroke="${C.ink}" stroke-width="2"`)
+    + text(S.x(8200), S.y(53), "highest torque", C.ink)
+    + (reached ? "" : `<path d="M${S.x(n)} ${S.y(want)}V${S.y(T)}" stroke="${C.green}" stroke-dasharray="2 3" stroke-width="1.5"/>`)
+    + `<circle cx="${S.x(n)}" cy="${S.y(want)}" r="7" fill="none" stroke="${C.green}" stroke-width="2"/>`
+    + `<circle cx="${S.x(n)}" cy="${S.y(T)}" r="4.5" fill="${C.ink}"/>`;
+  $("ts").setAttribute("aria-label", `Torque against speed. ${T.toFixed(1)} N·m at ${n} rpm, wanted ${want} N·m.`);
+}
+for (const id of ["speed", "torque"]) $(id).addEventListener("input", draw);
+draw();
+})();
+</script>
+</body>
+</html>
